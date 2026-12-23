@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Live board</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f7,#0e1116);--card:light-dark(#fff,#171b22);--ink:light-dark(#121418,#eef0f3);--mut:light-dark(#5d6672,#97a0ad);
+--line:light-dark(#e2e5e9,#2a303a);--ok:#1d8a52;--bad:#c8102e;--warn:#c27c00;--wait:light-dark(#9aa3ae,#5d6672);--home:#1d4f91;--away:#b0560a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);padding:10px 16px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px}
+.sc{display:flex;align-items:baseline;gap:10px;font-weight:800}
+.sc .tm{font-size:18px}.sc .pt{font-size:40px;font-variant-numeric:tabular-nums;line-height:1}
+#hd-a{justify-content:flex-end}
+.clock{text-align:center}.clock b{display:block;font-size:22px;font-variant-numeric:tabular-nums}.clock small{color:var(--mut);font-size:13px}
+.upd{font-size:12px;color:var(--mut)}.upd.late{color:var(--warn);font-weight:700}.upd.dead{color:var(--bad);font-weight:700}
+nav{display:flex;gap:8px;padding:10px 16px 0;max-width:1240px;margin:0 auto}
+nav button{font:inherit;font-weight:700;min-height:44px;padding:0 18px;border-radius:22px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+nav button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+main{max-width:1240px;margin:0 auto;padding:12px 16px 40px;display:grid;gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+h2{font-size:13px;margin:0 0 10px;color:var(--mut);font-weight:700;letter-spacing:.3px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.win{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center}
+.win .big{font-size:52px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.win .who{font-size:14px;color:var(--mut)}
+#spark{width:100%;height:70px;display:block}
+.tg{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
+.t{border-radius:12px;border:2px solid var(--line);padding:10px 12px;display:grid;gap:2px}
+.t.ok{border-color:var(--ok)}.t.bad{border-color:var(--bad)}.t.warn{border-color:var(--warn)}.t.wait{border-style:dashed}
+.t .lbl{font-size:14px;font-weight:700}.t .val{font-size:34px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
+.t.ok .val{color:var(--ok)}.t.bad .val{color:var(--bad)}.t.warn .val{color:var(--warn)}.t.wait .val{color:var(--wait)}
+.t .cnt{font-size:14px}.t .fw{font-size:12px;color:var(--mut)}
+.al{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border-radius:10px;padding:8px 12px;font-weight:700;font-size:15px;background:light-dark(#eef0f3,#232934)}
+.chip.bad{background:var(--bad);color:#fff}.chip.warn{background:var(--warn);color:#fff}
+table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 6px;border-bottom:1px solid var(--line);text-align:left}
+th{font-size:12px;color:var(--mut);font-weight:700}
+td.r,th.r{text-align:right}.pos{color:var(--ok);font-weight:700}.neg{color:var(--bad);font-weight:700}
+.f3{color:var(--warn);font-weight:800}.f4{color:var(--bad);font-weight:800}
+.log div{padding:4px 0;border-bottom:1px solid var(--line);font-size:14px}
+.note{font-size:12.5px;color:var(--mut);margin:8px 0 0}
+.hi{font-weight:800}
+.empty{color:var(--mut)}
+.rp{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.rp input[type=range]{flex:1;min-width:200px;height:44px}
+.rp button{font:inherit;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:700}
+#err{display:none;background:var(--bad);color:#fff;padding:10px 16px;font-weight:700}
+@media(max-width:600px){.sc .pt{font-size:30px}.sc .tm{font-size:15px}.win .big{font-size:40px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="sc" id="hd-h"><span class="tm">–</span><span class="pt">0</span></div>
+  <div class="clock"><b id="clk">–</b><small id="upd" class="upd">loading…</small></div>
+  <div class="sc" id="hd-a"><span class="pt">0</span><span class="tm">–</span></div>
+</header>
+<div id="err"></div>
+<nav><button id="tab-board" aria-pressed="true">Board</button><button id="tab-breaks" aria-pressed="false">Breaks</button></nav>
+<main id="view"><div class="card empty">Loading the game feed…</div></main>
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
