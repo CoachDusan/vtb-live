@@ -134,9 +134,10 @@
     const paper = cfg.line != null ? `Paper: ${esc(cfg.line > 0 ? cfg.h : cfg.a)} by ${Math.abs(cfg.line).toFixed(1)}` : "";
     const tg = (cfg.t || []).map(target).join("") || `<div class="empty">No targets in this link.</div>`;
     const last = A.log.slice(-6).reverse().map(l => `<div>${perName(l.per)} ${clockText(l.per, l.sec)} · <b>${esc(A.teamName[l.n])}</b> ${esc(l.txt)}${l.score ? ` · ${l.score[1]}–${l.score[2]}` : ""}</div>`).join("");
-    return `
+    const winCard = cfg.line == null ? "" : `
     <section class="card win"><div><div class="big">${Math.round(100 * w.now)}%</div><div class="who">${who} win chance</div></div>
-      <div><svg id="spark" aria-label="Win chance over the game"></svg><div class="note">${paper} · moves with the score and the time left (our estimate, not a bookmaker's).</div></div></section>
+      <div><svg id="spark" aria-label="Win chance over the game"></svg><div class="note">${paper} · moves with the score and the time left (our estimate, not a bookmaker's).</div></div></section>`;
+    return winCard + `
     <section class="card"><h2>Targets${useBox() ? "" : " (play-by-play count)"}</h2><div class="tg">${tg}</div>
       <p class="note">Grey dashed = too early to read (first 5 min, under 10 shots or 8 missed shots). Turnovers and free throws: green/red by the pace for 40 minutes.</p></section>
     <section class="card"><h2>Watch</h2><div class="al">${alerts()}</div></section>
@@ -193,7 +194,7 @@
       <input type="range" id="rp-pos" min="0" max="${(feed.OnlinePlays || []).length}" value="${replayAt ?? 0}" aria-label="Replay position">
       <span class="note">Replay of a finished game</span></section>` : "";
     $("view").innerHTML = replay + (view === "board" ? board() : breaks());
-    if (view === "board") drawSpark(winSeries());
+    if (view === "board" && cfg.line != null) drawSpark(winSeries());
     if (cfg.r) {
       $("rp-play").onclick = () => { playing ? stop() : play(); render(); };
       $("rp-pos").oninput = e => { replayAt = +e.target.value; render(); };
@@ -237,7 +238,7 @@
     render();
   };
   document.addEventListener("visibilitychange", () => { if (!document.hidden && !cfg.r) poll(); });
-  window.addEventListener("resize", () => { if (A && view === "board") drawSpark(winSeries()); });
+  window.addEventListener("resize", () => { if (A && view === "board" && cfg.line != null) drawSpark(winSeries()); });
 
   if (!cfg || !cfg.g) {
     $("view").innerHTML = `<div class="card">Open this page with a game link (the part after # carries the game and the paper's targets).</div>`;
