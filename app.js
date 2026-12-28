@@ -200,11 +200,11 @@
   }
   function bringTable(n, bench) {
     const row = p => `<tr class="${p.onCourt ? "" : "off"}"><td>#${esc(p.num)} ${esc(p.name)}</td><td class="r">${mmss(p.sec)}</td><td class="r ${foulCls(p.pf)}">${p.pf}</td>
-      <td class="r hi">${p.pts}</td><td class="r">${p.fgm}/${p.fga}</td><td class="r">${p.tpm}/${p.tpa}</td><td class="r">${p.ftm}/${p.fta}</td><td class="r">${p.oreb}+${p.dreb}</td>
+      <td class="r hi">${p.pts}</td><td class="r">${p.fgm}/${p.fga}</td><td class="r">${p.tpm}/${p.tpa}</td><td class="r">${p.ftm}/${p.fta}</td><td class="r">${p.dreb}+${p.oreb}</td>
       <td class="r">${p.ast}</td><td class="r">${p.tov}</td><td class="r">${p.stl}</td><td class="r">${p.blk}</td><td class="r">${p.fd}</td><td class="r">${sgn(p.pm)}</td></tr>`;
     const by = (a, b) => posOf(a) - posOf(b) || b.sec - a.sec;
     const all = list(n), on = all.filter(p => p.onCourt).sort(by), off = bench ? all.filter(p => !p.onCourt && p.sec > 0).sort(by) : [];
-    return `<div class="scroll"><table class="bring"><tr><th>${esc(A.teamName[n])}</th><th class="r">Min</th><th class="r">PF</th><th class="r">Pts</th><th class="r">FG</th><th class="r">3P</th><th class="r">FT</th><th class="r">Reb o+d</th>
+    return `<div class="scroll"><table class="bring"><tr><th>${esc(A.teamName[n])}</th><th class="r">Min</th><th class="r">PF</th><th class="r">Pts</th><th class="r">FG</th><th class="r">3P</th><th class="r">FT</th><th class="r">Reb D+O</th>
       <th class="r">Ast</th><th class="r">TO</th><th class="r">Stl</th><th class="r">Blk</th><th class="r">Drawn</th><th class="r">+/−</th></tr>${on.map(row).join("")}${off.length ? `<tr><th colspan="14">Bench</th></tr>${off.map(row).join("")}` : ""}</table></div>`;
   }
   function attack(u) {
