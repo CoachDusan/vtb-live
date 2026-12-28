@@ -36,7 +36,7 @@ h2{font-size:13px;margin:0 0 10px;color:var(--mut);font-weight:700;letter-spacin
 .t .cnt{font-size:14px}.t .fw{font-size:12px;color:var(--mut)}
 .al{display:flex;flex-wrap:wrap;gap:8px}
 .chip{border-radius:10px;padding:8px 12px;font-weight:700;font-size:15px;background:light-dark(#eef0f3,#232934)}
-.chip.bad{background:var(--bad);color:#fff}.chip.warn{background:var(--warn);color:#fff}
+.chip.bad{background:var(--bad);color:#fff}.chip.good{background:var(--ok);color:#fff}.chip.warn{background:var(--warn);color:#fff}
 table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
 th,td{padding:6px 6px;border-bottom:1px solid var(--line);text-align:left}
 th{font-size:12px;color:var(--mut);font-weight:700}
@@ -49,6 +49,18 @@ td.r,th.r{text-align:right}.pos{color:var(--ok);font-weight:700}.neg{color:var(-
 .rp{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .rp input[type=range]{flex:1;min-width:200px;height:44px}
 .rp button{font:inherit;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:700}
+.duels{display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:12px;align-items:start}
+.duel{border-width:2px}.duel.look{border-color:var(--warn)}
+.vs{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:start}.vs .v{color:var(--mut);font-size:13px;padding-top:12px}
+.who{font:inherit;font-weight:800;font-size:17px;text-align:left;min-height:44px;width:100%;padding:4px 10px;border-radius:10px;border:1px solid var(--line);background:none;color:var(--ink)}
+.cnt{font-size:14px}.side .cnt{margin-top:4px;color:var(--mut)}
+.pick{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.pick .note{width:100%;margin:0}
+.pick button{font:inherit;font-weight:700;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.pick button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.tog{display:flex;gap:12px;align-items:center;margin:12px 0 6px;font-size:14px}.tog .big{font-size:36px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.why{margin-top:10px;padding:8px 10px;border-radius:10px;background:light-dark(#fff3dc,#3a2c10);font-size:15px}
+.go{margin-top:10px;font-size:16px}.bench{margin-top:10px;font-size:14px}.note.top{margin:0 0 8px}
+.scroll{overflow-x:auto}.bring{margin-bottom:14px;white-space:nowrap}.bring .off td{color:var(--mut)}
 #err{display:none;background:var(--bad);color:#fff;padding:10px 16px;font-weight:700}
 @media(max-width:600px){.sc .pt{font-size:30px}.sc .tm{font-size:15px}.win .big{font-size:40px}}
 </style>
@@ -60,9 +72,9 @@ td.r,th.r{text-align:right}.pos{color:var(--ok);font-weight:700}.neg{color:var(-
   <div class="sc" id="hd-a"><span class="pt">0</span><span class="tm">–</span></div>
 </header>
 <div id="err"></div>
-<nav><button id="tab-board" aria-pressed="true">Board</button><button id="tab-breaks" aria-pressed="false">Breaks</button></nav>
+<nav><button id="tab-match" aria-pressed="true">Matchups</button><button id="tab-breaks" aria-pressed="false">Breaks</button><button id="tab-board" aria-pressed="false">Paper</button></nav>
 <main id="view"><div class="card empty">Loading the game feed…</div></main>
-<script src="engine.js"></script>
-<script src="app.js"></script>
+<script src="engine.js?v=2"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>

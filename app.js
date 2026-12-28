@@ -1,6 +1,7 @@
 /* Live board. The game and the paper's targets come in the link after '#' (base64 JSON), which browsers never
    send to a server: { g: feed game id, h/a: team codes, hid/aid: feed team ids, us: our code (optional),
    line: home margin from the paper, sd: spread of the model's misses, pace: expected possessions,
+   pos: { feed person id: 1-5 } where a coach's position differs from the league's,
    t: [{tm, s: efg|tov|orebp|fta, op: "<="|">=", v, fw: % of games the winner also wins this factor, fx: fixed}],
    r: 1 = replay a finished game }. */
 {
@@ -17,7 +18,7 @@
     if (h) cfg = JSON.parse(decodeURIComponent(escape(atob(h.replace(/-/g, "+").replace(/_/g, "/")))));
   } catch (e) { cfg = null; }
 
-  let feed = null, A = null, view = "board", lastOk = 0, fails = 0, replayAt = null, playing = null;
+  let feed = null, A = null, view = "match", lastOk = 0, fails = 0, replayAt = null, playing = null;
 
   function clockText(per, sec) {
     const left = Math.max(0, Math.round((E.plen(per) - sec) / 10));
@@ -110,9 +111,10 @@
     if (r && r.pts >= 6 && !A.final) {
       out.push(`<span class="chip ${r.team === usNo() || !cfg.us ? "" : "bad"}">${name(r.team)} run ${r.pts}–0 since ${perName(r.from.per)} ${clockText(r.from.per, r.from.sec)}</span>`);
     }
-    for (const n of [1, 2]) {
-      const tf = A.teamFouls[`${n}:${Math.min(A.period, 4)}`] || 0;
-      out.push(`<span class="chip ${tf >= 5 ? "bad" : tf === 4 ? "warn" : ""}">${name(n)} team fouls ${tf}${tf >= 5 ? " · in the penalty" : tf === 4 ? " · next = 2 FT" : ""}</span>`);
+    if (A.between && A.period < 4) out.push(`<span class="chip">Team fouls start from 0</span>`);
+    else for (const n of [1, 2]) {                       // their penalty is good for us (green), ours is not (red)
+      const tf = A.teamFouls[`${n}:${Math.min(A.period, 4)}`] || 0, theirs = cfg.us && n !== usNo();
+      out.push(`<span class="chip ${tf >= 5 ? (theirs ? "good" : "bad") : tf === 4 ? "warn" : ""}">${name(n)} team fouls ${tf}${tf >= 4 ? (theirs ? " · next foul: we shoot 2" : cfg.us ? " · next foul: they shoot 2" : " · next = 2 FT") : ""}</span>`);
     }
     for (const n of [1, 2]) out.push(`<span class="chip">${name(n)} timeouts left ${timeoutsLeft(n)}</span>`);
     const lim = troubleAt(A.period);
@@ -120,11 +122,107 @@
     for (const p of tr) out.push(`<span class="chip ${p.fouls >= 4 ? "bad" : "warn"}">${name(p.n)} #${esc(p.num)} ${esc(p.name)}: ${p.fouls} fouls${p.fouls >= 5 ? " (out)" : ""}${p.onCourt ? " · on court" : ""}</span>`);
     return out.join("");
   }
-  function fiveTable(n) {
-    const rows = A.five[n].sort((a, b) => b.pm - a.pm).map(p =>
-      `<tr><td>#${esc(p.num)} ${esc(p.name)}</td><td class="r ${p.fouls >= 4 ? "f4" : p.fouls >= troubleAt(A.period) ? "f3" : ""}">${p.fouls}</td>
-       <td class="r">${p.pts}</td><td class="r ${p.pm > 0 ? "pos" : p.pm < 0 ? "neg" : ""}">${p.pm > 0 ? "+" : ""}${p.pm}</td></tr>`).join("");
-    return `<table><tr><th>${esc(A.teamName[n])} on court</th><th class="r">PF</th><th class="r">Pts</th><th class="r">+/- since in</th></tr>${rows || `<tr><td colspan="4" class="empty">–</td></tr>`}</table>`;
+
+  // ---------- matchups: who plays whom at C, PF and PG, and what each brings
+  const SLOTS = [["C", "Centre", [5, 4]], ["PF", "Power forward", [4, 5]], ["PG", "Point guard", [1]]];
+  const SIGNAL = { stretch: 240, margin: -5, oppPts: 6, stint: 480 };      // when a matchup is worth a look (seconds, points)
+  const pinKey = () => `pins:${cfg.g}`;
+  let pins = {}, picker = null;                          // pins[`${team}:${slot}`] = { sid, inAt }: holds while he stays on the floor
+  try { pins = JSON.parse(localStorage.getItem(pinKey())) || {}; } catch (e) { pins = {}; }
+  const savePins = () => { try { localStorage.setItem(pinKey(), JSON.stringify(pins)); } catch (e) { /* private mode */ } };
+  const posOf = p => (cfg.pos && cfg.pos[p.pid]) || p.pos;
+  const mmss = s => `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2, "0")}`;
+  const sgn = x => `<span class="${x > 0 ? "pos" : x < 0 ? "neg" : ""}">${x > 0 ? "+" : x < 0 ? "−" : ""}${Math.abs(x)}</span>`;
+  const foulCls = f => (f >= 4 ? "f4" : f >= troubleAt(A.period) ? "f3" : "");
+  const list = n => Object.values(A.players).filter(p => p.n === n);
+
+  function slotsOf(n) {
+    const five = list(n).filter(p => p.onCourt), out = {};
+    let left = [...five];
+    for (const [s] of SLOTS) {
+      const pin = pins[`${n}:${s}`], p = pin && left.find(x => x.sid === pin.sid && x.inAt === pin.inAt);
+      if (p) { out[s] = p; left = left.filter(x => x !== p); }
+    }
+    const take = (s, cmp) => { if (out[s] || !left.length) return; left.sort(cmp); out[s] = left.shift(); };
+    const big = (a, b) => posOf(b) - posOf(a) || b.h - a.h;
+    take("C", big);
+    take("PG", (a, b) => posOf(a) - posOf(b) || a.h - b.h);
+    take("PF", big);
+    return out;
+  }
+  function pairOf(a, b, u) {                             // a = ours, b = theirs; margin from our side
+    const r = A.pairs[u === 1 ? `${a.sid}|${b.sid}` : `${b.sid}|${a.sid}`];
+    if (!r || !r.sec) return null;
+    const f = u === 1 ? 1 : -1, s = r.start;
+    return { sec: r.sec, m: f * r.m, me: r[u], op: r[3 - u],
+      cur: s && a.onCourt && b.onCourt ? { sec: A.clock - s.t, m: f * (r.m - s.m), op: r[3 - u].pts - s[3 - u] } : null };
+  }
+  const bits = x => [`${x.pts} pts`, `${x.oreb + x.dreb} reb`, x.ast ? `${x.ast} ast` : "", x.stl ? `${x.stl} stl` : "", x.blk ? `${x.blk} blk` : "", x.tov ? `${x.tov} to` : "", x.fd ? `${x.fd} fouls drawn` : ""].filter(Boolean).join(" · ");
+  function reasons(a, b, pr, whole) {
+    const out = [];
+    if (A.final) return out;
+    if (a.pf >= troubleAt(A.period)) out.push(`${esc(a.name)} has ${a.pf} fouls`);
+    const c = pr && pr.cur;
+    if (!whole && losing(c)) out.push(`−${Math.abs(c.m)} in the last ${mmss(c.sec)} together`);
+    if (c && c.sec >= SIGNAL.stretch && c.op >= SIGNAL.oppPts) out.push(`${esc(b.name)} scored ${c.op} in that stretch`);
+    if (a.stint >= SIGNAL.stint && !(A.period >= 4 && A.clock >= 2100)) out.push(`${esc(a.name)} on for ${mmss(a.stint)} without a rest`);
+    return out;
+  }
+  const losing = c => c && c.sec >= SIGNAL.stretch && c.m <= SIGNAL.margin;
+  function side(p, n, s) {
+    return `<div class="side"><button class="who" data-pick="${n}:${s}" aria-expanded="${picker === `${n}:${s}`}">#${esc(p.num)} ${esc(p.name)} <span aria-hidden="true">▾</span></button>
+      <div class="cnt"><span class="${foulCls(p.pf)}">${p.pf} fouls</span> · on for ${mmss(p.stint)} · ${mmss(p.sec)} min</div></div>`;
+  }
+  function pickRow(n, s, cur) {
+    if (picker !== `${n}:${s}`) return "";
+    return `<div class="pick"><span class="note">Who is ${esc(A.teamName[n])}'s ${s} now?</span>${list(n).filter(p => p.onCourt).map(p =>
+      `<button data-pin="${n}:${s}:${p.sid}" aria-pressed="${p === cur}">#${esc(p.num)} ${esc(p.name)}</button>`).join("")}
+      ${pins[`${n}:${s}`] ? `<button data-pin="${n}:${s}:auto">Automatic</button>` : ""}</div>`;
+  }
+  function matchCard([s, label, benchPos], us, them, u, whole) {
+    const a = us[s], b = them[s];
+    if (!a || !b) return "";
+    const pr = pairOf(a, b, u), why = reasons(a, b, pr, whole);
+    const bench = list(u).filter(p => !p.onCourt && benchPos.includes(posOf(p)))
+      .sort((x, y) => benchPos.indexOf(posOf(x)) - benchPos.indexOf(posOf(y)) || y.sec - x.sec).slice(0, 3);
+    const rows = bench.map(p => {
+      const q = pairOf(p, b, u);
+      return `<tr><td>#${esc(p.num)} ${esc(p.name)}</td><td class="r ${foulCls(p.pf)}">${p.pf}${p.pf >= 5 ? " out" : ""}</td>
+        <td class="r">${p.rest == null ? "not in yet" : mmss(p.rest)}</td><td class="r">${p.pts}</td><td class="r">${q ? `${sgn(q.m)} in ${mmss(q.sec)}` : "–"}</td></tr>`;
+    }).join("");
+    return `<section class="card duel ${why.length ? "look" : ""}"><h2>${label}</h2>
+      <div class="vs">${side(a, u, s)}<span class="v">vs</span>${side(b, 3 - u, s)}</div>
+      ${pickRow(u, s, a)}${pickRow(3 - u, s, b)}
+      ${pr ? `<div class="tog"><div class="big">${sgn(pr.m)}</div><div>in ${mmss(pr.sec)} together${pr.cur && pr.cur.sec < pr.sec ? `<br>${sgn(pr.cur.m)} in this stretch (${mmss(pr.cur.sec)})` : ""}</div></div>
+        <div class="cnt"><b>${esc(a.name)}</b> ${bits(pr.me)}</div><div class="cnt"><b>${esc(b.name)}</b> ${bits(pr.op)}</div>` : `<div class="cnt">Just on the floor together.</div>`}
+      ${why.length ? `<div class="why"><b>Look at this:</b> ${why.join("; ")}</div>` : ""}
+      <table class="bench"><tr><th>Bench</th><th class="r">PF</th><th class="r">Rest</th><th class="r">Pts</th><th class="r">vs ${esc(b.name)}</th></tr>${rows || `<tr><td colspan="5" class="empty">Nobody at this position.</td></tr>`}</table></section>`;
+  }
+  function bringTable(n, bench) {
+    const row = p => `<tr class="${p.onCourt ? "" : "off"}"><td>#${esc(p.num)} ${esc(p.name)}</td><td class="r">${mmss(p.sec)}</td><td class="r ${foulCls(p.pf)}">${p.pf}</td>
+      <td class="r hi">${p.pts}</td><td class="r">${p.fgm}/${p.fga}</td><td class="r">${p.tpm}/${p.tpa}</td><td class="r">${p.ftm}/${p.fta}</td><td class="r">${p.oreb}+${p.dreb}</td>
+      <td class="r">${p.ast}</td><td class="r">${p.tov}</td><td class="r">${p.stl}</td><td class="r">${p.blk}</td><td class="r">${p.fd}</td><td class="r">${sgn(p.pm)}</td></tr>`;
+    const by = (a, b) => posOf(a) - posOf(b) || b.sec - a.sec;
+    const all = list(n), on = all.filter(p => p.onCourt).sort(by), off = bench ? all.filter(p => !p.onCourt && p.sec > 0).sort(by) : [];
+    return `<div class="scroll"><table class="bring"><tr><th>${esc(A.teamName[n])}</th><th class="r">Min</th><th class="r">PF</th><th class="r">Pts</th><th class="r">FG</th><th class="r">3P</th><th class="r">FT</th><th class="r">Reb o+d</th>
+      <th class="r">Ast</th><th class="r">TO</th><th class="r">Stl</th><th class="r">Blk</th><th class="r">Drawn</th><th class="r">+/−</th></tr>${on.map(row).join("")}${off.length ? `<tr><th colspan="14">Bench</th></tr>${off.map(row).join("")}` : ""}</table></div>`;
+  }
+  function attack(u) {
+    const o = 3 - u, tf = A.between && A.period < 4 ? 0 : A.teamFouls[`${o}:${Math.min(A.period, 4)}`] || 0;
+    const p = list(o).filter(x => x.onCourt && x.pf >= troubleAt(A.period)).sort((a, b) => b.pf - a.pf);
+    if (A.final || !p.length) return "";
+    return `<div class="go"><b>Attack:</b> ${p.map(x => `#${esc(x.num)} ${esc(x.name)} (${x.pf} fouls)`).join(", ")}${tf >= 4 ? ` · ${esc(A.teamName[o])}: next foul is 2 free throws` : ""}</div>`;
+  }
+  function match() {
+    const u = usNo(), us = slotsOf(u), them = slotsOf(3 - u);
+    // the same stretch in all three matchups is the whole group's, not one player's: say it once, on top
+    const cur = SLOTS.map(([s]) => { const q = us[s] && them[s] && pairOf(us[s], them[s], u); return q && q.cur; });
+    const whole = !A.final && cur.every(c => losing(c) && c.sec === cur[0].sec) ? cur[0] : null;
+    const cards = SLOTS.map(s => matchCard(s, us, them, u, whole)).join("");
+    return `<section class="card">${A.between && !A.final ? `<p class="note top">Break: showing the fives that finished ${perName(A.period)}.</p>` : ""}<div class="al">${alerts()}</div>${whole ? `<div class="why"><b>The whole group:</b> −${Math.abs(whole.m)} in the last ${mmss(whole.sec)}</div>` : ""}${attack(u)}</section>
+    ${cards ? `<div class="duels">${cards}</div>` : `<section class="card empty">The matchups appear when both fives are on the floor.</section>`}
+    <section class="card"><h2>Who brings what</h2>${bringTable(u, true)}${bringTable(3 - u, false)}</section>
+    <p class="note">Matchup = both on the floor at the same time. The feed does not know who guards whom, and the score belongs to all ten players. Tap a name to change who plays the position; the change holds until he is subbed out.</p>`;
   }
 
   // ---------- views
@@ -140,8 +238,6 @@
     return winCard + `
     <section class="card"><h2>Targets${useBox() ? "" : " (play-by-play count)"}</h2><div class="tg">${tg}</div>
       <p class="note">Grey dashed = too early to read (first 5 min, under 10 shots or 8 missed shots). Turnovers and free throws: green/red by the pace for 40 minutes.</p></section>
-    <section class="card"><h2>Watch</h2><div class="al">${alerts()}</div></section>
-    <section class="grid2"><div class="card">${fiveTable(u)}</div><div class="card">${fiveTable(3 - u)}</div></section>
     <section class="card log"><h2>Last plays</h2>${last || `<div class="empty">No plays yet.</div>`}</section>`;
   }
 
@@ -193,7 +289,7 @@
     const replay = cfg.r ? `<section class="card rp"><button id="rp-play">${playing ? "Pause" : "Play"}</button>
       <input type="range" id="rp-pos" min="0" max="${(feed.OnlinePlays || []).length}" value="${replayAt ?? 0}" aria-label="Replay position">
       <span class="note">Replay of a finished game</span></section>` : "";
-    $("view").innerHTML = replay + (view === "board" ? board() : breaks());
+    $("view").innerHTML = replay + (view === "match" ? match() : view === "board" ? board() : breaks());
     if (view === "board" && cfg.line != null) drawSpark(winSeries());
     if (cfg.r) {
       $("rp-play").onclick = () => { playing ? stop() : play(); render(); };
@@ -232,11 +328,25 @@
   function play() { playing = setInterval(() => { const n = (feed.OnlinePlays || []).length; replayAt = Math.min(n, (replayAt ?? 0) + 4); if (replayAt >= n) stop(); render(); }, 250); }
   function stop() { clearInterval(playing); playing = null; }
 
-  for (const v of ["board", "breaks"]) $("tab-" + v).onclick = () => {
+  for (const v of ["match", "breaks", "board"]) $("tab-" + v).onclick = () => {
     view = v;
-    for (const w of ["board", "breaks"]) $("tab-" + w).setAttribute("aria-pressed", String(w === v));
+    for (const w of ["match", "breaks", "board"]) $("tab-" + w).setAttribute("aria-pressed", String(w === v));
     render();
   };
+  $("view").addEventListener("click", e => {
+    const b = e.target.closest("button[data-pick],button[data-pin]"); if (!b || !A) return;
+    if (b.dataset.pick) picker = picker === b.dataset.pick ? null : b.dataset.pick;
+    else {
+      const [n, s, sid] = b.dataset.pin.split(":"), key = `${n}:${s}`;
+      if (sid === "auto") delete pins[key];
+      else {
+        for (const [o] of SLOTS) if (pins[`${n}:${o}`] && pins[`${n}:${o}`].sid === +sid) delete pins[`${n}:${o}`];
+        pins[key] = { sid: +sid, inAt: A.players[sid].inAt };
+      }
+      savePins(); picker = null;
+    }
+    render();
+  });
   document.addEventListener("visibilitychange", () => { if (!document.hidden && !cfg.r) poll(); });
   window.addEventListener("resize", () => { if (A && view === "board" && cfg.line != null) drawSpark(winSeries()); });
 
