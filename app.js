@@ -226,7 +226,7 @@
     <p class="note">Matchup = both on the floor at the same time. The feed does not know who guards whom, and the score belongs to all ten players. Tap a name to change who plays the position; the change holds until he is subbed out.</p>`;
   }
 
-  // ---------- half-time: the first half in three sentences
+  // ---------- half-time: three things that hurt, three that work, fouls
   const atHalf = () => A.between && A.clock === 1200 && !A.final;
   function halfCard() {
     if (!atHalf() && A.period < 3) return "";
@@ -240,15 +240,18 @@
       if (x.k === "oreb") return `<b>${t} offensive rebounds: ${only}${x.m}</b> of ${x.a} missed shots.${w && !only ? ` Most: ${who(w)} ${w.oreb}.` : ""}`;
       return `<b>${t} free throws: ${x.m}/${x.a}</b>.${w && !only ? ` Most: ${who(w)} ${w.ftm}/${w.fta}.` : ""}`;
     };
-    const row = (cls, lab, x, none) => `<div class="hs ${x ? cls : ""}"><div class="hl">${lab}</div><div>${x ? `${say(x)} <span class="hp">${x.pts > 0 ? "+" : "−"}${Math.abs(x.pts).toFixed(0)} points for ${esc(A.teamName[u])} against an average half.</span>${x.k === "three" ? `<div class="note">Threes in one half do not tell the next one. Ask if the shots were open, not if they went in.</div>` : ""}` : none}</div></div>`;
+    const one = x => `<div class="hi3 ${x.small ? "small" : ""}">${say(x)} <span class="hp">${x.pts > 0 ? "+" : "−"}${Math.abs(x.pts).toFixed(0)} pts</span></div>`;
+    const row = (cls, lab, xs) => `<div class="hs ${xs.length ? cls : ""}"><div class="hl">${lab}</div><div>${xs.map(one).join("") || "Nothing: every factor is about average."}</div></div>`;
+    const threes = [...h.hurts, ...h.works].some(x => x.k === "three");
     const f = ps => ps.map(p => `${who(p)} (${p.pf}, ${mmss(p.sec)} min)`).join(", ");
     const fl = [h.protect.length ? `<b>Protect: ${f(h.protect)}.</b>` : "Nobody of ours has 3 fouls.",
       h.watch.length ? `On 2: ${h.watch.map(who).join(", ")}.` : "", h.attack.length ? `<b>Attack: ${f(h.attack)}.</b>` : ""].filter(Boolean).join(" ");
-    return `<section class="card half"><h2>First half in three sentences · ${h.score[1]}–${h.score[2]}</h2>
-      ${row("bad", "Hurts us", h.hurts, "Nothing stands out: every factor is within 3 points of an average half.")}
-      ${row("ok", "Works", h.works, "Nothing stands out: every factor is within 3 points of an average half.")}
+    return `<section class="card half"><h2>First half · ${h.score[1]}–${h.score[2]}</h2>
+      ${row("bad", "Hurts us", h.hurts)}
+      ${row("ok", "Works", h.works)}
       <div class="hs ${h.protect.length ? "warn" : ""}"><div class="hl">Fouls</div><div>${fl}</div></div>
-      <p class="note">Average half = league average on the same number of shots, possessions and rebounds. Play-by-play count, our calculation.</p></section>`;
+      ${threes ? `<p class="note"><b>Threes in one half do not tell the next one:</b> ask if the shots were open, not if they went in.</p>` : ""}
+      <p class="note">Points = for ${esc(A.teamName[u])}, against a league-average half on the same number of shots, possessions and rebounds. Paler = small, under 3 points. Play-by-play count, our calculation.</p></section>`;
   }
 
   // ---------- end of the game

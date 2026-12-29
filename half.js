@@ -1,12 +1,12 @@
-/* Half-time card: the first half in three sentences (what hurts, what works, fouls).
+/* Half-time card: up to three things that hurt, up to three that work, and the fouls.
    Every factor of both teams is turned into points for "us" against a league-average half with the same number of
-   shots, possessions and rebounds, so they can be compared; the biggest minus and the biggest plus are shown.
+   shots, possessions and rebounds, so they can be compared; the three biggest minuses and pluses are shown.
    LG = league averages, all games of 2026/27 to 27 Dec 2026 (106 games). On the same games a first-half factor says
    little about the second half (correlation: threes -0.03, offensive rebounds 0.05, twos 0.11, turnovers 0.13,
    free throws 0.21), so the card describes the half and never predicts. */
 (function (root) {
   const LG = { p2: 0.516, p3: 0.343, tov: 0.182, oreb: 0.314, ftr: 0.318, ft: 0.746, ppp: 1.109 };
-  const MIN = 3;                                          // points: under this nothing "stands out"
+  const MIN = 1, BIG = 3, TOP = 3;                        // points: under MIN not shown, under BIG shown paler (small)
 
   function halftime(E, feed, u) {
     const plays = (feed.OnlinePlays || []).filter(p => p.PlayPeriod <= 2);
@@ -35,9 +35,9 @@
       add("fta", t.ftm - LG.ft * LG.ftr * t.fga, { m: t.ftm, a: t.fta, who: top(n, p => p.fta) });
     }
     items.sort((a, b) => a.pts - b.pts);
-    const lo = items[0], hi = items[items.length - 1];
+    for (const x of items) x.small = Math.round(Math.abs(x.pts)) < BIG;
     const fouls = (n, f) => list(n).filter(p => f(p.pf)).sort((a, b) => b.pf - a.pf || b.sec - a.sec);
-    return { score: H.score, items, hurts: lo.pts <= -MIN ? lo : null, works: hi.pts >= MIN ? hi : null,
+    return { score: H.score, items, hurts: items.filter(x => x.pts <= -MIN).slice(0, TOP), works: items.filter(x => x.pts >= MIN).reverse().slice(0, TOP),
       protect: fouls(u, x => x >= 3), watch: fouls(u, x => x === 2), attack: fouls(3 - u, x => x >= 3) };
   }
 
