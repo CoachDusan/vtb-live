@@ -274,6 +274,49 @@
       <p class="note">Free throws made/attempts, ${cfg.ft ? "season with today" : "only today (no season numbers in this link)"}; the players on the floor, weakest shooter first under Foul, best first under Our ball. ${g.games ? `Close games = last 5 min within 5 points, ${g.games} game${g.games > 1 ? "s" : ""} of ${them}: a small sample.` : ""}</p></section>`;
   }
 
+  // ---------- scoring: where the points come from with these players on the floor
+  let scSide = "def", scScope = "five";
+  function scoring() {
+    const L = window.LiveSources, u = usNo(), o = 3 - u, def = scSide === "def", scorer = def ? o : u;
+    const five = list(u).filter(p => p.onCourt).map(p => String(p.sid)).sort().join();
+    const lastPer = A.stints.length ? A.stints[A.stints.length - 1].per : A.period, per = A.sec === 0 && A.period > 1 ? lastPer : A.period;
+    const inPer = x => x.per === per;
+    const keep = scScope === "five" ? x => x.on[u] === five : scScope === "per" ? inPer : () => true;
+    const d = L.sources(A, scorer, keep), nm = p => `#${esc(p.num)} ${esc(p.name)}`;
+    const btn = (g, v, t, on) => `<button data-sc="${g}:${v}" aria-pressed="${on}">${t}</button>`;
+    const bar = `<div class="seg">${btn("side", "def", "Our defence", def)}${btn("side", "att", "Our attack", !def)}</div>
+      <div class="seg">${btn("scope", "five", "This five", scScope === "five")}${btn("scope", "per", perName(per), scScope === "per")}${btn("scope", "all", "Game", scScope === "all")}</div>`;
+    const phrase = (x, w) => `<b>${w}: ${x.label.toLowerCase()}</b>, ${x.pts} of ${d.pts} points (usual ${x.usual.toFixed(0)})${x.top && x.diff > 0 ? `. Most: ${nm(x.top.p)} ${x.top.pts}` : ""}.${x.k === "three" ? " Ask if the shots were open, not if they went in." : ""}`;
+    const say = [];
+    if (d.early) say.push(`<div class="hs"><div class="hl">Too early</div><div>${d.poss} possession${d.poss === 1 ? "" : "s"}: read the shots below, not the points.</div></div>`);
+    else {
+      if (d.over) say.push(`<div class="hs ${def ? "bad" : "ok"}"><div class="hl">${def ? "Problem" : "Works"}</div><div>${phrase(d.over, def ? "They score" : "We score")}</div></div>`);
+      if (d.under) say.push(`<div class="hs ${def ? "ok" : "bad"}"><div class="hl">${def ? "We stop" : "Missing"}</div><div>${phrase(d.under, "Little from")}</div></div>`);
+      if (!say.length) say.push(`<div class="hs"><div class="hl">Nothing</div><div>No source is 3 points away from usual.</div></div>`);
+    }
+    const r = L.runNow(A, u), miss = r && [["tov", "turnover"], ["rim", "miss at the rim", "misses at the rim"], ["two", "missed two outside the rim", "missed twos outside the rim"], ["three", "missed three"], ["ft", "missed free throw"]]
+      .filter(([k]) => r.ours[k]).map(([k, a, b]) => `${r.ours[k]} ${r.ours[k] > 1 ? b || a + "s" : a}`).join(", ");
+    const run = r && !A.final ? `<div class="hs bad"><div class="hl">Run ${r.pts}–0</div><div><b>They score:</b> ${r.src.map(([l, p]) => `${l.toLowerCase()} ${p}`).join(", ")}.${miss ? ` <b>We:</b> ${miss}.` : ""}</div></div>` : "";
+    const max = Math.max(1, ...d.rows.map(x => Math.max(x.pts, x.usual)));
+    const rows = d.rows.map(x => `<tr><td>${x.label}</td><td class="r hi ${!d.early && Math.abs(x.diff) >= 3 ? ((x.diff > 0) === def ? "neg" : "pos") : ""}">${x.pts}</td><td class="r mut">${x.usual.toFixed(0)}</td>
+      <td class="barc"><span class="barx" style="width:${(100 * x.pts) / max}%"></span><i style="left:${(100 * x.usual) / max}%"></i></td><td>${x.top ? `${nm(x.top.p)} ${x.top.pts}` : ""}</td></tr>`).join("");
+    const z = k => `${d.zone[k][0]}/${d.zone[k][1]}`;
+    const centreOf = ids => ids.map(i => A.players[i]).filter(Boolean).sort((a, b) => posOf(b) - posOf(a) || b.h - a.h)[0];
+    const cs = L.byCentre(A, u, scorer, scScope === "per" ? inPer : () => true, centreOf);
+    const crow = c => `<tr><td>${nm(c.p)}${c.p.onCourt ? " · on" : ""}</td><td class="r">${mmss(c.sec)}</td><td class="r">${c.poss}</td><td class="r hi">${c.pts}</td><td class="r hi">${c.sec >= 180 ? ((600 * c.pts) / c.sec).toFixed(1) : "–"}</td>
+      ${c.rows.map(x => `<td class="r">${x.pts}</td>`).join("")}<td class="r">${c.zone.rim[0]}/${c.zone.rim[1]}</td></tr>`;
+    const names = list(u).filter(p => p.onCourt).sort((a, b) => posOf(a) - posOf(b)).map(nm).join(", ");
+    const what = scScope === "five" ? `This five: ${names}` : scScope === "per" ? perName(per) : "Whole game";
+    return `<section class="card"><div class="segs">${bar}</div>
+      <p class="top5"><b>${what}</b><br>${mmss(d.sec)}${scScope === "five" ? " together today" : ""} · ${d.pts} point${d.pts === 1 ? "" : "s"} ${def ? "allowed" : "scored"} in ${d.poss} possession${d.poss === 1 ? "" : "s"}</p>${run}${say.join("")}</section>
+    <section class="card"><h2>${def ? "Points allowed" : "Points scored"} by source</h2><div class="scroll"><table class="srcs"><tr><th>Source</th><th class="r">Points</th><th class="r">Usual</th><th></th><th>Most</th></tr>${rows}</table></div>
+      <p class="shots"><b>${def ? "Shots we allow" : "Our shots"}:</b> at the rim ${z("rim")} · other twos ${z("two")} · threes ${z("three")} · free throws ${z("ft")} · <b>${def ? "turnovers we force" : "our turnovers"}</b> ${d.tov}</p>
+      <p class="note">Every point has one source, so they add up to the score. Order: second chance, after ${def ? "our" : "their"} turnover (breaks after steals are here), free throws, fast break (shot within 8 s of a defensive rebound), then the rim, other twos and threes. "Shots" counts all of them, whatever the source. Usual (the thin line) = league average on the same number of possessions.</p></section>
+    <section class="card"><h2>With each centre of ours, ${scScope === "per" ? perName(per) : "whole game"} · ${def ? "points allowed" : "points scored"}</h2><div class="scroll"><table class="bring"><tr><th>Centre</th><th class="r">Min</th><th class="r">Poss</th><th class="r">Pts</th><th class="r">Per 10 min</th>
+      ${["Rim", "2s", "3s", "FT", "Break", "TO", "2nd ch."].map(t => `<th class="r">${t}</th>`).join("")}<th class="r">Rim shots</th></tr>${cs.map(crow).join("")}</table></div>
+      <p class="note">The other four and the opponent's five change too: this shows where to look, not who is to blame. Centre = the biggest position on the floor.</p></section>`;
+  }
+
   // ---------- views
   function board() {
     const w = winSeries(), u = usNo();
@@ -338,7 +381,7 @@
     const replay = cfg.r ? `<section class="card rp"><button id="rp-play">${playing ? "Pause" : "Play"}</button>
       <input type="range" id="rp-pos" min="0" max="${(feed.OnlinePlays || []).length}" value="${replayAt ?? 0}" aria-label="Replay position">
       <span class="note">Replay of a finished game</span></section>` : "";
-    $("view").innerHTML = replay + (view === "match" ? match() : view === "board" ? board() : breaks());
+    $("view").innerHTML = replay + (view === "match" ? match() : view === "scoring" ? scoring() : view === "board" ? board() : breaks());
     if (view === "board" && cfg.line != null) drawSpark(winSeries());
     if (cfg.r) {
       $("rp-play").onclick = () => { playing ? stop() : play(); render(); };
@@ -377,12 +420,14 @@
   function play() { playing = setInterval(() => { const n = (feed.OnlinePlays || []).length; replayAt = Math.min(n, (replayAt ?? 0) + 4); if (replayAt >= n) stop(); render(); }, 250); }
   function stop() { clearInterval(playing); playing = null; }
 
-  for (const v of ["match", "breaks", "board"]) $("tab-" + v).onclick = () => {
+  for (const v of ["match", "scoring", "breaks", "board"]) $("tab-" + v).onclick = () => {
     view = v;
-    for (const w of ["match", "breaks", "board"]) $("tab-" + w).setAttribute("aria-pressed", String(w === v));
+    for (const w of ["match", "scoring", "breaks", "board"]) $("tab-" + w).setAttribute("aria-pressed", String(w === v));
     render();
   };
   $("view").addEventListener("click", e => {
+    const c = e.target.closest("button[data-sc]");
+    if (c && A) { const [g, v] = c.dataset.sc.split(":"); if (g === "side") scSide = v; else scScope = v; return render(); }
     const b = e.target.closest("button[data-pick],button[data-pin]"); if (!b || !A) return;
     if (b.dataset.pick) picker = picker === b.dataset.pick ? null : b.dataset.pick;
     else {

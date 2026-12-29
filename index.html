@@ -64,6 +64,11 @@ td.r,th.r{text-align:right}.pos{color:var(--ok);font-weight:700}.neg{color:var(-
 .hs{display:grid;grid-template-columns:96px 1fr;gap:12px;padding:10px 12px;margin-top:8px;border-radius:10px;border-left:6px solid var(--line);background:var(--bg);font-size:18px}
 .hi3+.hi3{margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}.hi3.small{color:var(--mut)}.hi3.small b{font-weight:600}
 .hs.bad{border-color:var(--bad)}.hs.ok{border-color:var(--ok)}.hs.warn{border-color:var(--warn)}.hl{font-weight:800}.hp{color:var(--mut);font-size:15px}
+.segs{display:flex;flex-wrap:wrap;gap:10px 24px}.seg{display:flex;gap:6px}
+.seg button{font:inherit;font-weight:700;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.top5{margin:12px 0 4px}.mut{color:var(--mut)}.shots{margin:12px 0 0}.srcs td{font-size:17px}
+.barc{position:relative;width:30%;min-width:90px}.barx{display:block;height:14px;border-radius:3px;background:var(--home)}.barc i{position:absolute;top:4px;bottom:4px;width:2px;background:var(--ink)}
+nav{flex-wrap:wrap}
 #err{display:none;background:var(--bad);color:#fff;padding:10px 16px;font-weight:700}
 @media(max-width:600px){.sc .pt{font-size:30px}.sc .tm{font-size:15px}.win .big{font-size:40px}}
 </style>
@@ -75,11 +80,12 @@ td.r,th.r{text-align:right}.pos{color:var(--ok);font-weight:700}.neg{color:var(-
   <div class="sc" id="hd-a"><span class="pt">0</span><span class="tm">–</span></div>
 </header>
 <div id="err"></div>
-<nav><button id="tab-match" aria-pressed="true">Matchups</button><button id="tab-breaks" aria-pressed="false">Breaks</button><button id="tab-board" aria-pressed="false">Paper</button></nav>
+<nav><button id="tab-match" aria-pressed="true">Matchups</button><button id="tab-scoring" aria-pressed="false">Scoring</button><button id="tab-breaks" aria-pressed="false">Breaks</button><button id="tab-board" aria-pressed="false">Paper</button></nav>
 <main id="view"><div class="card empty">Loading the game feed…</div></main>
-<script src="engine.js?v=2"></script>
+<script src="engine.js?v=3"></script>
+<script src="sources.js?v=1"></script>
 <script src="half.js?v=2"></script>
 <script src="endgame.js?v=1"></script>
-<script src="app.js?v=6"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>

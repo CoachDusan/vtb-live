@@ -68,14 +68,35 @@
       pl(p.StartID)[key] += v;
       if (on[n].has(p.StartID)) for (const o of on[3 - n].keys()) pair(n, p.StartID, o)[n][key] += v;
     };
+    // where the points come from: every possession, shot, free throw and turnover with both fives on the floor.
+    // One source per point, first that fits: second chance, after a turnover, free throws, fast break (field goal within
+    // 8 s of a defensive rebound), at the rim (1.5 m), other twos, threes.
+    const events = [], stints = [];
+    const keys = () => ({ 1: [...on[1].keys()].sort().join(), 2: [...on[2].keys()].sort().join() });
+    let how = "", since = 0, second = false, scoredAt = 0, offFoul = null;   // offFoul: an offensive foul gives the other team the ball
+    const sourceOf = (p, n, v) => {
+      const mine = offense === n;
+      if (mine && second) return "second";
+      if (mine && how === "tov") return "tov";
+      if (v === 1) return "ft";
+      if (mine && how === "dreb" && clock - since <= 8) return "fast";
+      return v === 3 ? "three" : zoneOf(p, v);
+    };
+    const zoneOf = (p, v) => (v === 3 ? "three" : p.PlayX != null && p.PlayY != null && Math.hypot(p.PlayX, p.PlayY) <= 15 ? "rim" : "two");
     let clock = 0, lastFive = null;                      // game seconds; the five kept through the quarter breaks
     const advance = t => {
       const dt = t - clock; if (dt <= 0) return;
+      stints.push({ t, dt, per: t <= 2400 ? Math.ceil(t / 600) : 4 + Math.ceil((t - 2400) / 300), on: keys() });
       for (const n of [1, 2]) for (const sid of on[n].keys()) pl(sid).sec += dt;
       for (const a of on[1].keys()) for (const b of on[2].keys()) pair(1, a, b).sec += dt;
       clock = t;
     };
-    const newPoss = (n, per) => { offense = n; add(per, n, "poss"); };
+    const newPoss = (n, per, why, at) => {
+      if (!why && offFoul && offFoul.n === n) { why = "tov"; at = offFoul.t; }
+      offFoul = null;
+      offense = n; add(per, n, "poss"); how = why || ""; since = at == null ? clock : at; second = false;
+      events.push({ k: "poss", n, t: clock, per, on: keys() });
+    };
 
     for (const p of all) {
       const tp = p.PlayTypeID, n = teamOf(p), per = p.PlayPeriod;
@@ -116,14 +137,15 @@
       }
       if (n !== 1 && n !== 2) continue;
       if (tp === 25 || tp === 26 || tp === 27) { if (tp !== 25 || assisted(p)) give(p, tp === 25 ? "ast" : tp === 26 ? "stl" : "blk"); continue; }
-      if (tp === 47) { add(per, n, "tov"); give(p, "tov"); continue; }           // offensive foul = turnover in the box score
+      if (tp === 47) { add(per, n, "tov"); give(p, "tov"); events.push({ k: "tov", n, t: clock, per, sid: p.StartID, on: keys() }); offFoul = { n: 3 - n, t: clock }; continue; }           // offensive foul = turnover in the box score
       if (tp >= 50 && tp <= 54) { give(p, "fd"); continue; }
       const child = p.ParentPlayID != null;
       if (child && !(tp in PTS) && !(tp in MISS) && !isTO(tp) && tp !== 28) continue;
       if (isTO(tp)) {
         if (offense !== n) newPoss(n, per);
         add(per, n, "tov"); give(p, "tov");
-        newPoss(3 - n, per);
+        events.push({ k: "tov", n, t: clock, per, sid: kindOf(p) === 1 ? p.StartID : null, on: keys() });
+        newPoss(3 - n, per, "tov");
         lastScore = null;
         log.push({ per, sec: p.PlaySecond, n, txt: `Turnover${kindOf(p) === 1 ? " " + nm(p.StartID) : ""}` });
         continue;
@@ -132,17 +154,18 @@
         const shot = byId[p.ParentPlayID];
         const shooter = shot ? teamOf(shot) : 0;
         const player = kindOf(p) === 1;                  // team rebounds are not counted, as on the box score
-        if (shooter === n) { if (player) { add(per, n, "oreb"); give(p, "oreb"); } }
-        else { if (player) { add(per, n, "dreb"); give(p, "dreb"); } if (offense !== n) newPoss(n, per); }
+        if (shooter === n) { if (offense === n) second = true; if (player) { add(per, n, "oreb"); give(p, "oreb"); } }
+        else { if (player) { add(per, n, "dreb"); give(p, "dreb"); } if (offense !== n) newPoss(n, per, "dreb"); }
         lastScore = null;
         continue;
       }
       if (tp in PTS || tp in MISS) {
         if (offense !== n) {
           if ((tp === 1 || tp === 4) && lastScore === n) { /* and-one: same trip */ }
-          else newPoss(n, per);
+          else newPoss(n, per, lastScore === 3 - n ? "score" : "", lastScore === 3 - n ? scoredAt : null);
         }
         const made = tp in PTS, v = made ? PTS[tp] : MISS[tp];
+        events.push({ k: v === 1 ? "ft" : "fg", n, t: clock, per, sid: kindOf(p) === 1 ? p.StartID : null, v, pts: made ? v : 0, zone: v === 1 ? "ft" : zoneOf(p, v), src: sourceOf(p, n, v), on: keys() });
         give(p, v === 1 ? "fta" : "fga"); if (v === 3) give(p, "tpa");
         if (made) {
           give(p, v === 1 ? "ftm" : "fgm"); if (v === 3) give(p, "tpm");
@@ -161,7 +184,7 @@
           add(per, n, "pts", v);
           score[n] += v;
           ppts[p.StartID] = (ppts[p.StartID] || 0) + v;
-          lastScore = n;
+          lastScore = n; scoredAt = clock;
           if (run.team === n) run.pts += v;
           else run = { team: n, pts: v, from: { per, sec: p.PlaySecond }, fromScore: { 1: score[1] - (n === 1 ? v : 0), 2: score[2] - (n === 2 ? v : 0) } };
           run.to = { per, sec: p.PlaySecond }; run.toScore = { ...score };
@@ -210,7 +233,7 @@
       oreb: t.OffRebound || 0, dreb: t.DefRebound || 0, fta: t.Shot1 || 0, fga: (t.Shot2 || 0) + (t.Shot3 || 0),
       fgm: (t.Goal2 || 0) + (t.Goal3 || 0), tpm: t.Goal3 || 0 };
     const lastEntry = all.reduce((m, p) => (p.SysClientLastChanged && p.SysClientLastChanged > m ? p.SysClientLastChanged : m), "");
-    return { T, Q, score, period, sec, started, elapsed: elapsed(period, sec), five, players, pairs, between, clock, foulList, teamFouls, timeouts, runs, run, flow, log,
+    return { T, Q, score, period, sec, started, elapsed: elapsed(period, sec), five, players, pairs, between, clock, foulList, teamFouls, timeouts, runs, run, flow, log, events, stints,
              box, teamName, teamId, lastEntry, nPlays: all.length, final: feed.GameStatus === 1 && !feed.IsOnline };
   }
 
