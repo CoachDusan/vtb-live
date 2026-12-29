@@ -7,5 +7,5 @@ timeouts, the matchups at centre, power forward and point guard, and what each p
 The game to follow, and any targets for it, are passed in the link after `#`; that part of a link is never
 sent to a server, so nothing about a team's plans lives in this repository.
 
-Files: `index.html` (layout), `app.js` (matchups, breaks and paper views, polling every 10 s), `engine.js` (the feed walk).
+Files: `index.html` (layout), `app.js` (matchups, breaks and paper views, polling every 10 s), `half.js` (the first half in three sentences), `engine.js` (the feed walk).
 All numbers are our own count from the feed, not official statistics.

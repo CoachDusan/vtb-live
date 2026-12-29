@@ -61,6 +61,8 @@ td.r,th.r{text-align:right}.pos{color:var(--ok);font-weight:700}.neg{color:var(-
 .why{margin-top:10px;padding:8px 10px;border-radius:10px;background:light-dark(#fff3dc,#3a2c10);font-size:15px}
 .go{margin-top:10px;font-size:16px}.bench{margin-top:10px;font-size:14px}.note.top{margin:0 0 8px}
 .scroll{overflow-x:auto}.bring{margin-bottom:14px;white-space:nowrap}.bring .off td{color:var(--mut)}
+.hs{display:grid;grid-template-columns:96px 1fr;gap:12px;padding:10px 12px;margin-top:8px;border-radius:10px;border-left:6px solid var(--line);background:var(--bg);font-size:18px}
+.hs.bad{border-color:var(--bad)}.hs.ok{border-color:var(--ok)}.hs.warn{border-color:var(--warn)}.hl{font-weight:800}.hp{color:var(--mut);font-size:15px}
 #err{display:none;background:var(--bad);color:#fff;padding:10px 16px;font-weight:700}
 @media(max-width:600px){.sc .pt{font-size:30px}.sc .tm{font-size:15px}.win .big{font-size:40px}}
 </style>
@@ -75,6 +77,7 @@ td.r,th.r{text-align:right}.pos{color:var(--ok);font-weight:700}.neg{color:var(-
 <nav><button id="tab-match" aria-pressed="true">Matchups</button><button id="tab-breaks" aria-pressed="false">Breaks</button><button id="tab-board" aria-pressed="false">Paper</button></nav>
 <main id="view"><div class="card empty">Loading the game feed…</div></main>
 <script src="engine.js?v=2"></script>
-<script src="app.js?v=3"></script>
+<script src="half.js?v=1"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>
