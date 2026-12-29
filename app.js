@@ -3,6 +3,7 @@
    line: home margin from the paper, sd: spread of the model's misses, pace: expected possessions,
    pos: { feed person id: 1-5 } where a coach's position differs from the league's,
    t: [{tm, s: efg|tov|orebp|fta, op: "<="|">=", v, fw: % of games the winner also wins this factor, fx: fixed}],
+   ft, cl: season free throws and close-game shots per player, for the end-of-game card (see endgame.js),
    r: 1 = replay a finished game }. */
 {
   const E = window.LiveEngine;
@@ -219,7 +220,7 @@
     const cur = SLOTS.map(([s]) => { const q = us[s] && them[s] && pairOf(us[s], them[s], u); return q && q.cur; });
     const whole = !A.final && cur.every(c => losing(c) && c.sec === cur[0].sec) ? cur[0] : null;
     const cards = SLOTS.map(s => matchCard(s, us, them, u, whole)).join("");
-    return `${atHalf() ? halfCard() : ""}<section class="card">${A.between && !A.final ? `<p class="note top">Break: showing the fives that finished ${perName(A.sec === 0 ? A.period - 1 : A.period)}.</p>` : ""}<div class="al">${alerts()}</div>${whole ? `<div class="why"><b>The whole group:</b> −${Math.abs(whole.m)} in the last ${mmss(whole.sec)}</div>` : ""}${attack(u)}</section>
+    return `${atHalf() ? halfCard() : ""}${endCard()}<section class="card">${A.between && !A.final ? `<p class="note top">Break: showing the fives that finished ${perName(A.sec === 0 ? A.period - 1 : A.period)}.</p>` : ""}<div class="al">${alerts()}</div>${whole ? `<div class="why"><b>The whole group:</b> −${Math.abs(whole.m)} in the last ${mmss(whole.sec)}</div>` : ""}${attack(u)}</section>
     ${cards ? `<div class="duels">${cards}</div>` : `<section class="card empty">The matchups appear when both fives are on the floor.</section>`}
     <section class="card"><h2>Who brings what</h2>${bringTable(u, true)}${bringTable(3 - u, false)}</section>
     <p class="note">Matchup = both on the floor at the same time. The feed does not know who guards whom, and the score belongs to all ten players. Tap a name to change who plays the position; the change holds until he is subbed out.</p>`;
@@ -248,6 +249,26 @@
       ${row("ok", "Works", h.works, "Nothing stands out: every factor is within 3 points of an average half.")}
       <div class="hs ${h.protect.length ? "warn" : ""}"><div class="hl">Fouls</div><div>${fl}</div></div>
       <p class="note">Average half = league average on the same number of shots, possessions and rebounds. Play-by-play count, our calculation.</p></section>`;
+  }
+
+  // ---------- end of the game
+  function endCard() {
+    if (!window.endgameActive(A)) return "";
+    const u = usNo(), o = 3 - u, codes = {}; codes[teamNo(cfg.h)] = cfg.h; codes[teamNo(cfg.a)] = cfg.a;
+    const g = window.endgame(A, feed, cfg, u, codes), us = esc(A.teamName[u]), them = esc(A.teamName[o]);
+    const nm = p => `#${esc(p.num)} ${esc(p.name)}`;
+    const ftx = p => (p.a ? `${p.m}/${p.a}${p.fta ? ` (today ${p.ftm}/${p.fta})` : ""}` : "no free throws yet");
+    const li = ps => ps.map(p => `<b>${nm(p)}</b> ${ftx(p)}`).join(" · ");
+    const give = (n, a, b) => (g.toGive(n) ? `${a} ${g.toGive(n)} foul${g.toGive(n) > 1 ? "s" : ""} to give before free throws.` : `${b}`);
+    const row = (cls, lab, t) => `<div class="hs ${cls}"><div class="hl">${lab}</div><div>${t}</div></div>`;
+    const sh = g.shooters.map(p => `<b>${nm(p)}</b>${p.onCourt ? "" : " (bench)"} ${[p.clutch[1] ? `${p.clutch[0]}/${p.clutch[1]} in close games` : "", p.late[1] ? `${p.late[0]}/${p.late[1]} today since Q4` : ""].filter(Boolean).join(", ")}`).join(" · ");
+    const worst = g.theirs.slice(0, 2), best = g.theirs.slice(2).slice(-2).reverse();
+    return `<section class="card end"><h2>End of the game · ${g.margin ? `${us} ${g.margin > 0 ? "+" : "−"}${Math.abs(g.margin)}` : "level"} · timeouts left: ${us} ${timeoutsLeft(u)}, ${them} ${timeoutsLeft(o)}</h2>
+      ${row(g.toGive(u) ? "" : "warn", "Bonus", `${give(u, "We have", "<b>Every foul of ours is 2 free throws.</b>")} ${give(o, "They have", "<b>Every foul of theirs: we shoot 2.</b>")}`)}
+      ${worst.length ? row("ok", "Foul", li(worst)) : ""}${best.length ? row("bad", "Don't foul", li(best)) : ""}
+      ${sh ? row("bad", "They go to", sh) : ""}
+      ${g.ours.length ? row("ok", "Our ball", `${li(g.ours.slice(0, 3))}${g.bench.length ? `<div class="note">Bench: ${li(g.bench)}</div>` : ""}`) : ""}
+      <p class="note">Free throws made/attempts, ${cfg.ft ? "season with today" : "only today (no season numbers in this link)"}; the players on the floor, weakest shooter first under Foul, best first under Our ball. ${g.games ? `Close games = last 5 min within 5 points, ${g.games} game${g.games > 1 ? "s" : ""} of ${them}: a small sample.` : ""}</p></section>`;
   }
 
   // ---------- views
